@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swimmap: unofficial live map of US flights and traffic flow</title>
+<meta name="description" content="An unofficial live map of flights and air traffic management in the US. Not an FAA product. Not for navigation.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1><a href="https://portal.swim.faa.gov/" target="_blank" rel="noopener" title="Open the FAA's SWIFT Portal, where the feed comes from">FAA SWIM</a> <span>unofficial live map</span></h1>
+  <button id="about-open" class="round" aria-label="About this map and disclaimers" title="About this map and disclaimers">?</button>
+  <div id="conn" class="pill" title="Connection to the SWIM message broker"><i></i><b>connecting</b></div>
+  <div class="kpis">
+    <div class="kpi" title="Flights with a position report in the last 15 minutes"><b id="k-air">–</b><span>airborne</span></div>
+    <div class="kpi" title="All flights currently held in memory, including filed and scheduled"><b id="k-all">–</b><span>flights tracked</span></div>
+    <div class="kpi" title="Restrictions, FEA/FCA, advisories and other traffic management items in effect"><b id="k-flow">–</b><span>flow items</span></div>
+    <div class="kpi" title="Messages per second from the queue, 10 second average"><b id="k-rate">–</b><span>msgs / s</span></div>
+    <div class="kpi" title="Time between a message being published and its arrival on this map"><b id="k-lag">–</b><span>feed delay</span></div>
+  </div>
+  <div class="seg" id="ladd" title="LADD (Limiting Aircraft Data Displayed): aircraft whose owners asked the FAA to limit the display of their data">
+    <button data-v="only">LADD only</button><button data-v="all">All flights</button><button data-v="non" class="on">Non-LADD only</button>
+  </div>
+  <button id="lock" class="btn" title="End the session and go back to non-LADD flights" hidden>Lock</button>
+  <div id="clock" title="Coordinated Universal Time">––:––:–– UTC</div>
+</header>
+<main>
+  <aside>
+    <nav id="tabs">
+      <button data-tab="flights" class="on">Flights</button>
+      <button data-tab="flow">Flow</button>
+      <button data-tab="feed">Feed</button>
+      <button data-tab="system">System</button>
+    </nav>
+    <section id="tab-flights" class="tab on">
+      <div class="row">
+        <input id="q" type="search" placeholder="Filter: callsign, airport, type…" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="row seg" id="scope">
+        <button data-v="air" class="on">Airborne</button><button data-v="sched">Not yet departed</button><button data-v="all">All</button>
+      </div>
+      <div id="chips"></div>
+      <div class="count" id="f-count"></div>
+      <div class="scroll"><table id="f-table"><thead><tr>
+        <th data-s="id">Flight</th><th data-s="d">From</th><th data-s="a">To</th><th data-s="ty">Type</th><th data-s="al" class="n">FL</th><th data-s="sp" class="n">Kt</th><th data-s="eta" class="n">ETA</th>
+      </tr></thead><tbody></tbody></table></div>
+    </section>
+    <section id="tab-flow" class="tab"><div class="scroll" id="flow-list"></div></section>
+    <section id="tab-feed" class="tab">
+      <div class="row seg" id="feed-scope"><button data-v="all" class="on">All</button><button data-v="flight">Flight</button><button data-v="flow">Flow</button><button data-v="status">Status</button></div>
+      <div class="scroll" id="feed-list"></div>
+    </section>
+    <section id="tab-system" class="tab"><div class="scroll" id="system"></div></section>
+  </aside>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div id="layers" class="panel"></div>
+    <div id="legend" class="panel"></div>
+    <div id="detail" class="panel" hidden></div>
+    <div id="tip" hidden></div>
+  </div>
+</main>
+<div id="held" class="panel" hidden>Flights are hidden for now, because there is no current list of the aircraft that must be left out.</div>
+<dialog id="gate" aria-labelledby="gate-h">
+  <form>
+    <h2 id="gate-h">Password needed</h2>
+    <p>Some aircraft are on the FAA's LADD list, because their owners asked for their data not to be shown. They are left out of the public map.</p>
+    <input type="text" name="username" value="swimmap" autocomplete="username" hidden>
+    <label>Password <input id="gate-pw" type="password" autocomplete="current-password" required maxlength="200"></label>
+    <p id="gate-err" role="alert"></p>
+    <div class="acts"><button type="button" class="btn" data-close>Cancel</button><button class="btn main">Unlock</button></div>
+  </form>
+</dialog>
+<dialog id="about" aria-labelledby="about-h">
+  <button class="x" data-close aria-label="Close">✕</button>
+  <h2 id="about-h">About this map</h2>
+  <p><b>This is not an FAA product, and what it shows is not FAA data.</b> It is an independent project. The FAA does not run, endorse, review or vouch for it.</p>
+  <h3>Do not rely on it</h3>
+  <ul>
+    <li>Not for navigation, flight planning, air traffic control or any other operational use.</li>
+    <li>Not to be used as the sole source for anything related to aviation safety, law enforcement or court proceedings.</li>
+    <li>It can be wrong, late, incomplete or unavailable at any time, without notice. It comes without any warranty, and you use it at your own risk.</li>
+  </ul>
+  <h3>What you see</h3>
+  <ul>
+    <li>The map is made from messages about flights and traffic flow (TFMS) that were received through the FAA's SWIM Cloud Distribution Service, then filtered and processed here.</li>
+    <li>Positions arrive about once a minute per flight. In between, aircraft are moved along at their last speed and direction, so they are estimates.</li>
+    <li>Many aircraft never appear, such as those that fly without a flight plan.</li>
+  </ul>
+  <h3>Aircraft that are left out</h3>
+  <ul>
+    <li>Aircraft on the FAA's <a href="https://www.faa.gov/pilots/ladd" target="_blank" rel="noopener">LADD</a> list (Limiting Aircraft Data Displayed) are withheld. The list is updated once a week<span id="about-list"></span>.</li>
+    <li>Owners and operators can ask the FAA to be added at that link.</li>
+    <li>If you show or pass on anything from this map, you must also leave out the aircraft on the current list, and you may not call it FAA data.</li>
+  </ul>
+  <h3>Outages</h3>
+  <p>The label at the top shows when the feed or this server is interrupted. The code is <a href="https://github.com/kylemcdonald/swimmap" target="_blank" rel="noopener">on GitHub</a>, and past messages are in <a href="https://swimdump.iyoiyo.studio" target="_blank" rel="noopener">swimdump</a>.</p>
+  <div class="acts"><button class="btn main" data-close>Close</button></div>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

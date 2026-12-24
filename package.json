@@ -1,0 +1,20 @@
+{
+  "name": "swimmap",
+  "version": "1.0.0",
+  "description": "Unofficial live map of US flights and traffic flow, from the messages swimdump receives",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test",
+    "ladd": "node server/ladd-update.js",
+    "build-ref": "node scripts/build-ref.mjs"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1",
+    "maplibre-gl": "^6.23.0",
+    "ws": "^8.23.4"
+  }
+}

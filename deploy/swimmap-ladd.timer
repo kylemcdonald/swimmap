@@ -1,0 +1,11 @@
+[Unit]
+Description=swimmap: Look for a new LADD list once a week
+
+[Timer]
+# New lists appear on Tuesdays.
+OnCalendar=Wed 06:00 UTC
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
