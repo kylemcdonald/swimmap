@@ -2,7 +2,7 @@
 
 An unofficial live map of flights and air traffic management in the US, at **https://swimmap.iyoiyo.studio**.
 
-It shows aircraft, filed routes, restrictions, reroutes, flow areas and airport configurations, from the TFMS messages that [swimdump](https://github.com/kylemcdonald/swimdump) receives.
+It shows aircraft, filed routes, restrictions, reroutes, flow areas and airport configurations, from the TFMS messages that [swimdump](https://github.com/kylemcdonald/swimdump) receives. Past messages can be downloaded at https://swimdump.iyoiyo.studio.
 
 ## Terms of use
 
